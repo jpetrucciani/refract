@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: refract
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: refract
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: refract
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: refract
+    spec:
+      hostNetwork: true
+      initContainers:
+        - name: disable-igmp-snooping
+          image: busybox:1.36
+          command:
+            - sh
+            - -ceu
+            - |
+              echo 0 > "/sys/class/net/${OUT_IFACE}/bridge/multicast_snooping"
+          env:
+            - name: OUT_IFACE
+              value: cni0
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          volumeMounts:
+            - name: host-sys-class-net
+              mountPath: /sys/class/net
+      containers:
+        - name: refract
+          image: example.com/refract:latest
+          args:
+            - --config
+            - /etc/refract/config.toml
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_RAW
+                - NET_ADMIN
+              drop:
+                - ALL
+            runAsUser: 0
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/refract
+              readOnly: true
+            - name: host-sys-class-net
+              mountPath: /sys/class/net
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: refract-config
+        - name: host-sys-class-net
+          hostPath:
+            path: /sys/class/net
+            type: Directory
