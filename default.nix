@@ -15,10 +15,20 @@
 let
   name = "refract";
 
-  target = "x86_64-unknown-linux-musl";
+  supportedTargets = [
+    "x86_64-unknown-linux-musl"
+    "aarch64-unknown-linux-musl"
+  ];
+  defaultTarget =
+    if pkgs.stdenv.hostPlatform.isx86_64 then
+      "x86_64-unknown-linux-musl"
+    else if pkgs.stdenv.hostPlatform.isAarch64 then
+      "aarch64-unknown-linux-musl"
+    else
+      throw "unsupported host platform for refract static builds: ${pkgs.stdenv.hostPlatform.system}";
   rust = pkgs.rust-bin.selectLatestNightlyWith (toolchain: toolchain.default.override {
     extensions = [ "rust-src" "rustc-dev" "rust-analyzer" ];
-    targets = [ target ];
+    targets = supportedTargets;
   });
 
   rustPlatform = pkgs.makeRustPlatform {
@@ -41,7 +51,24 @@ let
 
   scripts = with pkgs; {
     build_static = writers.writeBashBin "build_static" ''
-      cargo zigbuild --release --target "x86_64-unknown-linux-musl"
+      target="''${1:-''${REFRACT_TARGET:-${defaultTarget}}}"
+
+      case "$target" in
+        x86_64-unknown-linux-musl|aarch64-unknown-linux-musl)
+          ;;
+        *)
+          echo "unsupported target: $target" >&2
+          echo "supported targets: ${builtins.concatStringsSep ", " supportedTargets}" >&2
+          exit 1
+          ;;
+      esac
+
+      if [ "$#" -gt 1 ]; then
+        echo "usage: build_static [target]" >&2
+        exit 1
+      fi
+
+      cargo zigbuild --release --target "$target"
     '';
   };
   paths = pkgs.lib.flatten [ (builtins.attrValues tools) ];
@@ -59,11 +86,11 @@ let
     ];
     buildPhase = ''
       export HOME=$(mktemp -d)
-      cargo zigbuild --release --target ${target}
+      cargo zigbuild --release --target ${defaultTarget}
     '';
     installPhase = ''
       mkdir -p $out/bin
-      cp target/${target}/release/${name} $out/bin/
+      cp target/${defaultTarget}/release/${name} $out/bin/
     '';
   });
 in

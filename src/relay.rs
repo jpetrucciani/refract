@@ -514,10 +514,12 @@ fn bind_packet_socket(fd: std::os::fd::RawFd, index: u32) -> Result<()> {
 }
 
 fn set_read_timeout(fd: std::os::fd::RawFd, timeout: Duration) -> Result<()> {
-    let timeout = libc::timeval {
-        tv_sec: timeout.as_secs() as libc::time_t,
-        tv_usec: timeout.subsec_micros() as libc::suseconds_t,
-    };
+    let tv_sec = timeout
+        .as_secs()
+        .try_into()
+        .map_err(|_| AppError::new("socket timeout seconds exceeded libc::timeval range"))?;
+    let tv_usec = timeout.subsec_micros().into();
+    let timeout = libc::timeval { tv_sec, tv_usec };
 
     let result = unsafe {
         libc::setsockopt(

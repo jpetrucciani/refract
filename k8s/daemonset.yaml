@@ -34,7 +34,7 @@ spec:
               mountPath: /sys/class/net
       containers:
         - name: refract
-          image: example.com/refract:latest
+          image: ghcr.io/jpetrucciani/refract:v0.0.2
           args:
             - --config
             - /etc/refract/config.toml

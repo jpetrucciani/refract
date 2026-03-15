@@ -61,7 +61,7 @@ fn format_timestamp_utc() -> String {
         return "1970-01-01T00:00:00Z".to_string();
     }
 
-    let mut buffer = [0_i8; 32];
+    let mut buffer = [0 as libc::c_char; 32];
     let written = unsafe {
         libc::strftime(
             buffer.as_mut_ptr(),
